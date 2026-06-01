@@ -4,9 +4,9 @@ from sqlalchemy import select
 from typing import List
 
 from app.db.session import get_db
-from app.models.all_models import Notification, User, Member
+from app.models.all_models import Notification, User, Member, RoleType
 from app.schemas.notifications import NotificationResponse, SendNotificationRequest
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, RoleChecker
 from app.tasks.notifications import send_sms_notification, send_email_notification
 
 router = APIRouter()
@@ -17,7 +17,7 @@ async def get_notifications(db: AsyncSession = Depends(get_db), current_user: Us
     return result.scalars().all()
 
 @router.post("/send", response_model=NotificationResponse)
-async def send_notification(req: SendNotificationRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+async def send_notification(req: SendNotificationRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin, RoleType.tresorier]))):
     mem_result = await db.execute(select(Member).where(Member.id == req.member_id, Member.tenant_id == current_user.tenant_id))
     member = mem_result.scalar_one_or_none()
     if not member:

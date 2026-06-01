@@ -11,7 +11,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const setToken = useAuthStore(state => state.setToken);
+  const setAuth = useAuthStore(state => state.setAuth);
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -25,7 +25,7 @@ export default function LoginPage() {
       formData.append('password', password);
 
       const response = await api.post('/api/auth/login', formData);
-      setToken(response.data.access_token);
+      setAuth(response.data.access_token, response.data.role, response.data.tenant_id);
       router.push('/dashboard');
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Une erreur est survenue');

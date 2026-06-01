@@ -1,13 +1,13 @@
 from app.tasks.celery_app import celery_app
 import logging
 import asyncio
-from app.db.session import SessionLocal
+from app.db.session import AsyncSessionLocal
 from app.services.ai_scoring import AIScoringService
 
 logger = logging.getLogger(__name__)
 
 async def run_recalculate(tenant_id: int):
-    async with SessionLocal() as db:
+    async with AsyncSessionLocal() as db:
         await AIScoringService.recalculate_all_scores(tenant_id, db)
 
 @celery_app.task

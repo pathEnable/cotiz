@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from datetime import datetime
 
-from app.db.session import get_db
-from app.models.all_models import Member, User
+from app.api.deps import get_db, get_current_user, RoleChecker
+from app.models.all_models import Member, User, RoleType
 from app.schemas.member import MemberCreate, MemberOut, MemberUpdate
 from app.api.deps import get_current_user
 
@@ -20,7 +20,7 @@ def generate_member_number(org_id: int, count: int) -> str:
 async def create_member(
     member_in: MemberCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin]))
 ):
     # Count existing members to generate number
     result = await db.execute(select(func.count(Member.id)).where(Member.tenant_id == current_user.tenant_id))
@@ -46,7 +46,7 @@ async def read_members(
     skip: int = 0,
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin]))
 ):
     result = await db.execute(
         select(Member)

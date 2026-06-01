@@ -1,14 +1,74 @@
 "use client";
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
-import { LayoutDashboard, Users, CreditCard, LogOut, Menu, Wallet, BookOpen, TrendingUp } from 'lucide-react';
+import { LayoutDashboard, Users, CreditCard, LogOut, Menu, Wallet, BookOpen, TrendingUp, UserPlus, Receipt } from 'lucide-react';
 import Link from 'next/link';
 
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  roles: string[]; // which roles can see this item
+};
+
+const allNavItems: NavItem[] = [
+  {
+    href: '/dashboard',
+    label: 'Tableau de bord',
+    icon: <LayoutDashboard className="mr-3 h-5 w-5" />,
+    roles: ['super_admin', 'admin', 'tresorier', 'membre'],
+  },
+  {
+    href: '/members',
+    label: 'Membres',
+    icon: <Users className="mr-3 h-5 w-5" />,
+    roles: ['super_admin', 'admin'],
+  },
+  {
+    href: '/cotisations',
+    label: 'Cotisations',
+    icon: <CreditCard className="mr-3 h-5 w-5" />,
+    roles: ['super_admin', 'admin', 'tresorier', 'membre'],
+  },
+  {
+    href: '/tontines',
+    label: 'Tontines',
+    icon: <Wallet className="mr-3 h-5 w-5" />,
+    roles: ['super_admin', 'admin', 'tresorier'],
+  },
+  {
+    href: '/comptabilite',
+    label: 'Comptabilité',
+    icon: <BookOpen className="mr-3 h-5 w-5" />,
+    roles: ['super_admin', 'admin', 'tresorier'],
+  },
+  {
+    href: '/analytics',
+    label: 'Analytics IA',
+    icon: <TrendingUp className="mr-3 h-5 w-5" />,
+    roles: ['super_admin', 'admin', 'tresorier'],
+  },
+  {
+    href: '/invitations',
+    label: 'Invitations',
+    icon: <UserPlus className="mr-3 h-5 w-5" />,
+    roles: ['super_admin', 'admin'],
+  },
+];
+
+const roleLabels: Record<string, string> = {
+  super_admin: 'Super Admin',
+  admin: 'Administrateur',
+  tresorier: 'Trésorier',
+  membre: 'Membre',
+};
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, logout } = useAuthStore();
+  const { isAuthenticated, logout, role } = useAuthStore();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -18,6 +78,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!isAuthenticated) return null;
 
+  const visibleNavItems = allNavItems.filter(item => role && item.roles.includes(role));
+
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
@@ -25,31 +87,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="h-16 flex items-center px-6 border-b border-gray-200">
           <h1 className="text-xl font-bold text-blue-600">CotizPro</h1>
         </div>
+
+        {/* Role badge */}
+        <div className="px-4 py-3 border-b border-gray-100">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+            {role ? roleLabels[role] || role : ''}
+          </span>
+        </div>
+
         <nav className="flex-1 px-4 py-4 space-y-1">
-          <Link href="/dashboard" className="flex items-center px-2 py-2 text-sm font-medium rounded-md text-gray-900 bg-gray-100">
-            <LayoutDashboard className="mr-3 h-5 w-5 text-gray-500" />
-            Tableau de bord
-          </Link>
-          <Link href="/members" className="flex items-center px-2 py-2 text-sm font-medium rounded-md text-gray-600 hover:bg-gray-50 hover:text-gray-900">
-            <Users className="mr-3 h-5 w-5 text-gray-400" />
-            Membres
-          </Link>
-          <Link href="/cotisations" className="flex items-center px-2 py-2 text-sm font-medium rounded-md text-gray-600 hover:bg-gray-50 hover:text-gray-900">
-            <CreditCard className="mr-3 h-5 w-5 text-gray-400" />
-            Cotisations
-          </Link>
-          <Link href="/tontines" className="flex items-center px-2 py-2 text-sm font-medium rounded-md text-gray-600 hover:bg-gray-50 hover:text-gray-900">
-            <Wallet className="mr-3 h-5 w-5 text-gray-400" />
-            Tontines
-          </Link>
-          <Link href="/comptabilite" className="flex items-center px-2 py-2 text-sm font-medium rounded-md text-gray-600 hover:bg-gray-50 hover:text-gray-900">
-            <BookOpen className="mr-3 h-5 w-5 text-gray-400" />
-            Comptabilité
-          </Link>
-          <Link href="/analytics" className="flex items-center px-2 py-2 text-sm font-medium rounded-md text-gray-600 hover:bg-gray-50 hover:text-gray-900">
-            <TrendingUp className="mr-3 h-5 w-5 text-gray-400" />
-            Analytics IA
-          </Link>
+          {visibleNavItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center px-2 py-2 text-sm font-medium rounded-md transition-colors ${
+                  isActive
+                    ? 'text-gray-900 bg-gray-100'
+                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                }`}
+              >
+                <span className={isActive ? 'text-gray-500' : 'text-gray-400'}>{item.icon}</span>
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
         <div className="p-4 border-t border-gray-200">
           <button onClick={logout} className="flex items-center w-full px-2 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md">
@@ -66,6 +129,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Menu className="h-6 w-6" />
           </button>
           <h1 className="ml-4 text-xl font-bold text-blue-600">CotizPro</h1>
+          {role && (
+            <span className="ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+              {roleLabels[role] || role}
+            </span>
+          )}
         </header>
         <div className="flex-1 overflow-auto p-4 md:p-8">
           {children}

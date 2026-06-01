@@ -5,7 +5,7 @@ from sqlalchemy import func
 from datetime import datetime
 
 from app.db.session import get_db
-from app.models.all_models import Member, Cotisation, Transaction, TransactionStatus, User
+from app.models.all_models import Member, Cotisation, Transaction, TransactionStatus, User, RoleType
 from app.schemas.dashboard import DashboardSummary, DashboardExtended
 from app.api.deps import get_current_user
 from app.services.ai_forecast import AIForecastService
@@ -55,6 +55,31 @@ async def get_dashboard_summary(
     )
     total_treasury = treasury_query.scalar() or 0
     
+    
+    if current_user.role == RoleType.membre:
+        member_result = await db.execute(select(Member.id).where(Member.user_id == current_user.id))
+        member_id = member_result.scalar_one_or_none()
+        
+        if not member_id:
+            return DashboardSummary(total_collected_this_month=0, active_members=0, late_payments=0, total_treasury=0)
+        
+        # Member's own data
+        collected_query = await db.execute(select(func.sum(Transaction.amount)).where(Transaction.tenant_id == tenant_id, Transaction.member_id == member_id, Transaction.status == TransactionStatus.success, Transaction.created_at >= current_month))
+        total_collected = collected_query.scalar() or 0
+        
+        late_payments_query = await db.execute(select(func.count(Cotisation.id)).where(Cotisation.tenant_id == tenant_id, Cotisation.member_id == member_id, Cotisation.is_fully_paid == False, Cotisation.due_date < datetime.now().date()))
+        late_payments = late_payments_query.scalar() or 0
+        
+        treasury_query = await db.execute(select(func.sum(Transaction.amount)).where(Transaction.tenant_id == tenant_id, Transaction.member_id == member_id, Transaction.status == TransactionStatus.success))
+        total_treasury = treasury_query.scalar() or 0
+        
+        return DashboardSummary(
+            total_collected_this_month=total_collected,
+            active_members=0,
+            late_payments=late_payments,
+            total_treasury=total_treasury
+        )
+
     return DashboardSummary(
         total_collected_this_month=total_collected,
         active_members=active_members,
@@ -91,6 +116,31 @@ async def get_dashboard_summary_extended(
     risk_members = risk_query.scalars().all()
     members_at_risk = [{"id": m.id, "name": f"{m.first_name} {m.last_name}", "score": m.reliability_score} for m in risk_members]
     
+    
+    if current_user.role == RoleType.membre:
+        member_result = await db.execute(select(Member.id).where(Member.user_id == current_user.id))
+        member_id = member_result.scalar_one_or_none()
+        if not member_id:
+            return DashboardExtended(total_collected_this_month=0, active_members=0, late_payments=0, total_treasury=0, forecast_trend="stable", members_at_risk=[])
+            
+        collected_query = await db.execute(select(func.sum(Transaction.amount)).where(Transaction.tenant_id == tenant_id, Transaction.member_id == member_id, Transaction.status == TransactionStatus.success, Transaction.created_at >= current_month))
+        total_collected = collected_query.scalar() or 0
+        
+        late_payments_query = await db.execute(select(func.count(Cotisation.id)).where(Cotisation.tenant_id == tenant_id, Cotisation.member_id == member_id, Cotisation.is_fully_paid == False, Cotisation.due_date < datetime.now().date()))
+        late_payments = late_payments_query.scalar() or 0
+        
+        treasury_query = await db.execute(select(func.sum(Transaction.amount)).where(Transaction.tenant_id == tenant_id, Transaction.member_id == member_id, Transaction.status == TransactionStatus.success))
+        total_treasury = treasury_query.scalar() or 0
+        
+        return DashboardExtended(
+            total_collected_this_month=total_collected,
+            active_members=0,
+            late_payments=late_payments,
+            total_treasury=total_treasury,
+            forecast_trend="stable",
+            members_at_risk=[]
+        )
+
     return DashboardExtended(
         total_collected_this_month=total_collected,
         active_members=active_members,

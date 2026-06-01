@@ -5,13 +5,13 @@ from typing import Dict, List, Any
 from datetime import datetime, date
 
 from app.db.session import get_db
-from app.models.all_models import Expense, Transaction, TransactionStatus, User
-from app.api.deps import get_current_user
+from app.models.all_models import Expense, Transaction, TransactionStatus, User, RoleType
+from app.api.deps import get_current_user, get_db, RoleChecker
 
 router = APIRouter()
 
 @router.get("/balance")
-async def get_balance(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)) -> Dict[str, int]:
+async def get_balance(db: AsyncSession = Depends(get_db), current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin, RoleType.tresorier]))) -> Dict[str, int]:
     # Total receipts (successful transactions)
     receipts_result = await db.execute(
         select(func.sum(Transaction.amount)).where(

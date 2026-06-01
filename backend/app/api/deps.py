@@ -7,7 +7,8 @@ from sqlalchemy.future import select
 
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.all_models import User
+from app.models.all_models import User, RoleType
+from typing import List
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl="/api/auth/login"
@@ -38,3 +39,15 @@ async def get_current_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return user
+
+class RoleChecker:
+    def __init__(self, allowed_roles: List[RoleType]):
+        self.allowed_roles = allowed_roles
+
+    def __call__(self, user: User = Depends(get_current_user)):
+        if user.role not in self.allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Operation not permitted"
+            )
+        return user

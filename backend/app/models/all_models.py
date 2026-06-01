@@ -57,6 +57,16 @@ class User(TenantModel):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
+class UserInvitation(TenantModel):
+    __tablename__ = "user_invitations"
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, index=True, nullable=False)
+    role = Column(Enum(RoleType), nullable=False)
+    token = Column(String, unique=True, index=True, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    is_used = Column(Boolean, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
 class Member(TenantModel):
     __tablename__ = "members"
     id = Column(Integer, primary_key=True, index=True)

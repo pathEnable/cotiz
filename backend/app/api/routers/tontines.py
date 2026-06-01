@@ -4,19 +4,18 @@ from sqlalchemy import select
 from typing import List
 from datetime import date, timedelta
 
-from app.db.session import get_db
-from app.models.all_models import TontineGroup, TontineMember, TontineRound, User, Member
+from app.api.deps import get_db, get_current_user, RoleChecker
+from app.models.all_models import TontineGroup, TontineMember, TontineRound, User, RoleType, Member
 from app.schemas.tontines import (
     TontineGroupCreate, TontineGroupResponse,
     TontineMemberCreate, TontineMemberResponse,
     TontineRoundResponse
 )
-from app.api.deps import get_current_user
 
 router = APIRouter()
 
 @router.post("/", response_model=TontineGroupResponse)
-async def create_tontine(tontine: TontineGroupCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+async def create_tontine(tontine: TontineGroupCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin, RoleType.tresorier]))):
     db_tontine = TontineGroup(**tontine.model_dump(), tenant_id=current_user.tenant_id)
     db.add(db_tontine)
     await db.commit()
@@ -24,12 +23,12 @@ async def create_tontine(tontine: TontineGroupCreate, db: AsyncSession = Depends
     return db_tontine
 
 @router.get("/", response_model=List[TontineGroupResponse])
-async def get_tontines(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+async def get_tontines(db: AsyncSession = Depends(get_db), current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin, RoleType.tresorier]))):
     result = await db.execute(select(TontineGroup).where(TontineGroup.tenant_id == current_user.tenant_id))
     return result.scalars().all()
 
 @router.post("/{tontine_id}/members", response_model=TontineMemberResponse)
-async def add_tontine_member(tontine_id: int, member_data: TontineMemberCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+async def add_tontine_member(tontine_id: int, member_data: TontineMemberCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin, RoleType.tresorier]))):
     # Verify tontine exists
     result = await db.execute(select(TontineGroup).where(TontineGroup.id == tontine_id, TontineGroup.tenant_id == current_user.tenant_id))
     tontine = result.scalar_one_or_none()
@@ -49,7 +48,7 @@ async def add_tontine_member(tontine_id: int, member_data: TontineMemberCreate, 
     return db_tm
 
 @router.post("/{tontine_id}/generate-rounds", response_model=List[TontineRoundResponse])
-async def generate_rounds(tontine_id: int, start_date: date, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+async def generate_rounds(tontine_id: int, start_date: date, db: AsyncSession = Depends(get_db), current_user: User = Depends(RoleChecker([RoleType.super_admin, RoleType.admin, RoleType.tresorier]))):
     result = await db.execute(select(TontineGroup).where(TontineGroup.id == tontine_id, TontineGroup.tenant_id == current_user.tenant_id))
     tontine = result.scalar_one_or_none()
     if not tontine:
